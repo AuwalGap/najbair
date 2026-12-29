@@ -10,10 +10,10 @@ import { JsonStore } from '../src/store.mjs';
 const PAY_SECRET = 'test-payment-secret';
 const AK_SECRET = 'test-alkiswah-secret';
 
-async function start(t) {
+async function start(t, envExtra = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'najbair-'));
   const store = new JsonStore(path.join(dir, 'db.json'));
-  const server = createApp({ store, env: { AUTH_SECRET: 'test-auth', PAYMENT_WEBHOOK_SECRET: PAY_SECRET, ALKISWAH_WEBHOOK_SECRET: AK_SECRET } });
+  const server = createApp({ store, env: { AUTH_SECRET: 'test-auth', PAYMENT_WEBHOOK_SECRET: PAY_SECRET, ALKISWAH_WEBHOOK_SECRET: AK_SECRET, ...envExtra } });
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   t.after(() => server.close());
   return { server, store, base: `http://127.0.0.1:${server.address().port}` };
@@ -195,4 +195,89 @@ test('serves exported web app at /app without breaking health', async (t) => {
   const health = await call(base, 'GET', '/health');
   assert.equal(health.status, 200);
   assert.equal(health.body.ok, true);
+});
+
+test('test-pay: disabled by default (403), enabled pays once, idempotent, owner-only', async (t) => {
+  // Disabled: no ALLOW_TEST_PAYMENTS in env.
+  const off = await start(t);
+  const offToken = await register(off.base);
+  const offBooking = (await quoteAndBook(off.base, offToken)).created.body.booking;
+  const denied = await call(off.base, 'POST', `/api/bookings/${offBooking.id}/test-pay`, { token: offToken, body: {} });
+  assert.equal(denied.status, 403);
+  assert.equal(denied.body.error.code, 'test_payments_disabled');
+  assert.equal(off.store.find('ledger').length, 0, 'disabled test-pay writes no ledger');
+
+  // Enabled.
+  const { base, store } = await start(t, { ALLOW_TEST_PAYMENTS: 'true' });
+  const token = await register(base);
+  const other = await register(base, 'other2@example.com');
+  const { created } = await quoteAndBook(base, token);
+  const bookingId = created.body.booking.id;
+  assert.equal((await call(base, 'POST', `/api/bookings/${bookingId}/test-pay`, { body: {} })).status, 401);
+  assert.equal((await call(base, 'POST', `/api/bookings/${bookingId}/test-pay`, { token: other, body: {} })).status, 404);
+
+  const paid = await call(base, 'POST', `/api/bookings/${bookingId}/test-pay`, { token, body: {} });
+  assert.equal(paid.status, 200, JSON.stringify(paid.body));
+  assert.equal(paid.body.test, true);
+  assert.equal(paid.body.duplicate, false);
+  assert.equal(paid.body.booking.status, 'paid_awaiting_supplier'); // no supplier key: queued, clearly test
+  assert.equal(paid.body.booking.testPayment, true);
+  assert.equal(paid.body.order.status, 'paid');
+  assert.equal(paid.body.order.testPayment, true);
+  assert.equal(paid.body.ledgerEntries, 4);
+  assert.deepEqual(store.find('ledger').map(l => [l.type, l.amountMinor]), [
+    ['customer_payment', 8_000_000], ['supplier_payable', 6_400_000],
+    ['payment_fee', 120_000], ['margin_retained', 1_480_000],
+  ]);
+
+  const again = await call(base, 'POST', `/api/bookings/${bookingId}/test-pay`, { token, body: {} });
+  assert.equal(again.status, 200);
+  assert.equal(again.body.duplicate, true);
+  assert.equal(store.find('ledger').length, 4, 'second test-pay must not write ledger again');
+
+  const list = await call(base, 'GET', '/api/bookings', { token });
+  assert.equal(list.body.bookings[0].order.customerAmountMinor, 8_000_000, 'My Trips list carries order amount');
+});
+
+test('admin: token required (unset/wrong 401), summary totals + bookings, /admin page', async (t) => {
+  // ADMIN_TOKEN unset: admin closed even with a header.
+  const closed = await start(t, { ALLOW_TEST_PAYMENTS: 'true' });
+  assert.equal((await call(closed.base, 'GET', '/api/admin/summary', { headers: { 'x-admin-token': 'anything' } })).status, 401);
+
+  const { base } = await start(t, { ALLOW_TEST_PAYMENTS: 'true', ADMIN_TOKEN: 'test-admin-token' });
+  const token = await register(base);
+  const { created } = await quoteAndBook(base, token);
+  await call(base, 'POST', `/api/bookings/${created.body.booking.id}/test-pay`, { token, body: {} });
+  await quoteAndBook(base, token, 'transfer-makkah-ziyarat-sedan'); // stays pending_payment
+
+  assert.equal((await call(base, 'GET', '/api/admin/summary')).status, 401);
+  assert.equal((await call(base, 'GET', '/api/admin/summary', { headers: { 'x-admin-token': 'wrong' } })).status, 401);
+  assert.equal((await call(base, 'GET', '/api/admin/bookings', { headers: { 'x-admin-token': 'wrong' } })).status, 401);
+
+  const summary = await call(base, 'GET', '/api/admin/summary', { headers: { 'x-admin-token': 'test-admin-token' } });
+  assert.equal(summary.status, 200);
+  assert.equal(summary.body.testPaymentsEnabled, true);
+  assert.equal(summary.body.bookingsTotal, 2);
+  assert.equal(summary.body.bookingsByStatus.paid_awaiting_supplier, 1);
+  assert.equal(summary.body.bookingsByStatus.pending_payment, 1);
+  assert.equal(summary.body.paidOrders, 1);
+  assert.deepEqual(summary.body.totalsMinor, {
+    customerCollected: 8_000_000, supplierPayable: 6_400_000,
+    paymentFees: 120_000, marginRetained: 1_480_000, refundedToCustomers: 0,
+  });
+
+  const bookings = await call(base, 'GET', '/api/admin/bookings', { headers: { 'x-admin-token': 'test-admin-token' } });
+  assert.equal(bookings.status, 200);
+  assert.equal(bookings.body.bookings.length, 2);
+  const paidRow = bookings.body.bookings.find(b => b.status === 'paid_awaiting_supplier');
+  assert.equal(paidRow.testPayment, true);
+  assert.equal(paidRow.order.marginMinor, 1_480_000);
+  assert.equal(paidRow.customer.email, 'test@example.com');
+
+  const page = await fetch(base + '/admin');
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /Najbair Admin|NAJBAIR/);
+  assert.match(html, /x-admin-token/);
+  assert.ok(!html.includes('test-admin-token'), 'admin page must not contain the token value');
 });

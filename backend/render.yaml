@@ -12,12 +12,16 @@ services:
       - key: DATA_FILE
         value: /app/data/db.json
       - key: AUTH_SECRET
-        sync: false
+        generateValue: true
       - key: PAYMENT_WEBHOOK_SECRET
         sync: false
       - key: ALKISWAH_WEBHOOK_SECRET
         sync: false
       - key: ALKISWAH_API_KEY
+        sync: false
+      - key: ALLOW_TEST_PAYMENTS
+        value: "true"
+      - key: ADMIN_TOKEN
         sync: false
       - key: ALKISWAH_BASE_URL
         value: https://www.kiswahumrahcab.com/api/v1

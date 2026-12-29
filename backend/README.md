@@ -15,7 +15,7 @@ Postgres repository is switched on. No real keys are in this folder.
 cp .env.example .env   # fill secrets; or export them in your shell
 AUTH_SECRET=dev PAYMENT_WEBHOOK_SECRET=dev ALKISWAH_WEBHOOK_SECRET=dev npm start
 # http://localhost:3000/health
-npm test               # node --test, 5 tests
+npm test               # node --test, 8 tests
 ```
 
 ## API (JSON; money = integer kobo for NGN)
@@ -31,6 +31,9 @@ npm test               # node --test, 5 tests
 | POST /api/bookings | Bearer | One service = one booking + one order. Body: quoteId (required), tripId?, details?. Amounts/title/service come ONLY from the locked quote; client-sent price fields are ignored (`ignoredClientPrices: true`). Quote is single-use, owner-only, expiry enforced |
 | GET /api/bookings · /:id · POST /:id/cancel | Bearer | Own bookings; detail includes order + ledger. Paid cancel → `cancellation_requested` (provider cancel + refund still required) |
 | GET /api/orders · /:id | Bearer | Own orders + ledger entries |
+| POST /api/bookings/:id/test-pay | Bearer (owner) | TEST money circle only: 403 unless `ALLOW_TEST_PAYMENTS=true`. Idempotent; marks order paid, writes the 4 ledger entries once, booking → `paid_awaiting_supplier`, clearly flagged `testPayment` |
+| GET /admin | – | Admin dashboard page (navy/gold); token typed in page, kept in memory only |
+| GET /api/admin/summary · /api/admin/bookings | `x-admin-token` header | 401 when `ADMIN_TOKEN` unset/wrong (timing-safe). Totals from ledger: customer collected, supplier payable, fees, margin (net of refunds), bookings by status; bookings joined with order + customer |
 | POST /webhooks/payment | HMAC | Mock payment provider (below) |
 | POST /webhooks/alkiswah | HMAC | Al Kiswah status updates (below) |
 | GET /api/providers/alkiswah/products · POST quote/book/cancel | Bearer | Adapter proxy; 503 until `ALKISWAH_API_KEY` env is set |
@@ -67,7 +70,7 @@ Duplicate `x-alkiswah-delivery` ids are ignored. Booking is matched by
 answered 200 so Al Kiswah stops retrying.
 
 ## Environment
-See `.env.example`. Secrets only via env/host settings — never in code,
+See `.env.example`. `ADMIN_TOKEN` (long random value) unlocks `/admin`; `AUTH_SECRET` must be set in production (Render `generateValue`); `ALLOW_TEST_PAYMENTS=true` enables the test-pay button for testing only — never with real customers. Secrets only via env/host settings — never in code,
 chat, or git. `ALKISWAH_API_KEY` decides sandbox vs live by which key
 management supplies; without it the adapter refuses every call.
 

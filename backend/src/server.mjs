@@ -8,6 +8,7 @@ import { hashPassword, verifyPassword, signToken, verifyToken, publicUser } from
 import { AlKiswahAdapter } from './providers/alkiswah.mjs';
 import { PlatnovaAdapter } from './providers/platnova.mjs';
 import { findCatalogueItem, priceItem, publicCatalogue } from './catalogue.mjs';
+import { ADMIN_PAGE_HTML, adminBookings, adminSummary, isAdminRequest } from './admin.mjs';
 
 const ref = (prefix) => `${prefix}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 
@@ -54,7 +55,7 @@ export function createApp({ store, env = process.env, alkiswah, platnova } = {})
   };
 
   const send = (res, status, body, type = 'application/json') => {
-    res.writeHead(status, { 'Content-Type': type, 'Access-Control-Allow-Origin': env.CORS_ORIGIN || '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-AlKiswah-Signature, X-AlKiswah-Delivery, X-Webhook-Signature, X-Event-Id', 'Access-Control-Allow-Methods': 'GET,POST,PATCH,OPTIONS' });
+    res.writeHead(status, { 'Content-Type': type, 'Access-Control-Allow-Origin': env.CORS_ORIGIN || '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Admin-Token, X-AlKiswah-Signature, X-AlKiswah-Delivery, X-Webhook-Signature, X-Event-Id', 'Access-Control-Allow-Methods': 'GET,POST,PATCH,OPTIONS' });
     res.end(type === 'application/json' ? JSON.stringify(body) : body);
   };
   const fail = (res, status, code, message) => send(res, status, { error: { code, message } });
@@ -107,7 +108,15 @@ export function createApp({ store, env = process.env, alkiswah, platnova } = {})
       try {
         if (route === 'GET /') return send(res, 200, 'Najbair backend is live. Health: GET /health · API: /api · Webhooks: POST /webhooks/payment, POST /webhooks/alkiswah', 'text/plain');
         if (req.method === 'GET' && (url.pathname === '/app' || url.pathname.startsWith('/app/'))) { if (serveApp(url.pathname, res, send)) return; return fail(res, 404, 'app_not_built', 'App build not found'); }
-        if (route === 'GET /health') return send(res, 200, { ok: true, service: 'najbair-backend', time: new Date().toISOString(), providers: { alkiswah: providers.alkiswah.configured, platnova: providers.platnova.configured } });
+        if (route === 'GET /health') return send(res, 200, { ok: true, service: 'najbair-backend', time: new Date().toISOString(), testPayments: env.ALLOW_TEST_PAYMENTS === 'true', providers: { alkiswah: providers.alkiswah.configured, platnova: providers.platnova.configured } });
+
+        // ---------- Admin (ADMIN_TOKEN header; closed when unset) ----------
+        if (route === 'GET /admin') return send(res, 200, ADMIN_PAGE_HTML, 'text/html; charset=utf-8');
+        if (route === 'GET /api/admin/summary' || route === 'GET /api/admin/bookings') {
+          if (!isAdminRequest(req, env)) return fail(res, 401, 'admin_unauthorized', 'Valid x-admin-token header required');
+          if (route === 'GET /api/admin/summary') return send(res, 200, adminSummary(db, env));
+          return send(res, 200, { bookings: adminBookings(db, url.searchParams.get('limit')) });
+        }
 
         // ---------- Auth ----------
         if (route === 'POST /api/auth/register') {
@@ -284,8 +293,8 @@ export function createApp({ store, env = process.env, alkiswah, platnova } = {})
           db.update('quotes', quote.id, { status: 'used', usedAt: new Date().toISOString(), bookingId: booking.id });
           return send(res, 201, { booking: db.findOne('bookings', b => b.id === booking.id), order, quote: db.findOne('quotes', q => q.id === quote.id), ignoredClientPrices });
         }
-        if (route === 'GET /api/bookings') return send(res, 200, { bookings: db.find('bookings', b => b.userId === user.id) });
-        const bookingMatch = url.pathname.match(/^\/api\/bookings\/([^/]+)(\/cancel)?$/);
+        if (route === 'GET /api/bookings') return send(res, 200, { bookings: db.find('bookings', b => b.userId === user.id).map(b => ({ ...b, order: db.findOne('orders', o => o.id === b.orderId) })) });
+        const bookingMatch = url.pathname.match(/^\/api\/bookings\/([^/]+)(\/cancel|\/test-pay)?$/);
         if (bookingMatch) {
           const booking = db.findOne('bookings', b => b.id === bookingMatch[1]);
           if (!own(booking)) return fail(res, 404, 'not_found', 'Booking not found');
@@ -293,7 +302,26 @@ export function createApp({ store, env = process.env, alkiswah, platnova } = {})
             const order = db.findOne('orders', o => o.id === booking.orderId);
             return send(res, 200, { booking, order, ledger: order ? db.find('ledger', l => l.orderId === order.id) : [] });
           }
-          if (req.method === 'POST' && bookingMatch[2]) {
+          if (req.method === 'POST' && bookingMatch[2] === '/test-pay') {
+            // TEST money circle only: hard-disabled unless the host env
+            // explicitly allows it. Never enable with real customers.
+            if (env.ALLOW_TEST_PAYMENTS !== 'true')
+              return fail(res, 403, 'test_payments_disabled', 'Test payments are disabled (ALLOW_TEST_PAYMENTS is not true)');
+            const order = db.findOne('orders', o => o.id === booking.orderId);
+            if (!order) return fail(res, 404, 'order_not_found', 'Order not found');
+            if (order.status === 'paid') {
+              // Idempotent: second tap returns the paid state, ledger untouched.
+              return send(res, 200, { test: true, duplicate: true, booking, order, ledgerEntries: db.find('ledger', l => l.orderId === order.id).length, note: 'Already test-paid; no money moved again.' });
+            }
+            if (['cancelled', 'refunded', 'completed', 'cancellation_requested'].includes(booking.status) || !['awaiting_payment', 'payment_failed'].includes(order.status))
+              return fail(res, 409, 'not_payable', `Booking ${booking.status} / order ${order.status} cannot be test-paid`);
+            db.insert('paymentEvents', { eventId: `test-pay:${order.id}`, type: 'payment.test_confirmed', orderId: order.id, providerRef: `test-${booking.reference}` });
+            const result = await confirmPayment(order, booking, { providerRef: `test-${booking.reference}` });
+            db.update('orders', order.id, { testPayment: true, paymentProvider: 'test' });
+            const paidBooking = db.update('bookings', booking.id, { testPayment: true });
+            return send(res, 200, { test: true, duplicate: false, booking: paidBooking, order: db.findOne('orders', o => o.id === order.id), ledgerEntries: result.entries.length, note: 'TEST payment only — no real money moved. Supplier not booked without a supplier key.' });
+          }
+          if (req.method === 'POST' && bookingMatch[2] === '/cancel') {
             if (['cancelled', 'refunded', 'completed'].includes(booking.status)) return fail(res, 409, 'not_cancellable', `Booking is ${booking.status}`);
             const order = db.findOne('orders', o => o.id === booking.orderId);
             if (order?.status === 'paid') {

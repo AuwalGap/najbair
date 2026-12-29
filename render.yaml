@@ -20,5 +20,9 @@ services:
         sync: false
       - key: ALKISWAH_API_KEY
         sync: false
+      - key: ALLOW_TEST_PAYMENTS
+        value: "true"
+      - key: ADMIN_TOKEN
+        sync: false
       - key: ALKISWAH_BASE_URL
         value: https://www.kiswahumrahcab.com/api/v1

@@ -123,6 +123,12 @@ export async function createBookingFromQuote({ quoteId, details }) {
   return data; // { booking, order, quote, ignoredClientPrices }
 }
 
+/** TEST payment only (backend 403s unless ALLOW_TEST_PAYMENTS=true).
+ *  Idempotent on the backend: tapping twice never writes the ledger twice. */
+export async function testPayBooking(bookingId) {
+  return request('/api/bookings/' + encodeURIComponent(bookingId) + '/test-pay', { method: 'POST', body: {} });
+}
+
 export async function fetchTripsAndBookings() {
   const [tripsData, bookingsData] = await Promise.all([
     request('/api/trips'),

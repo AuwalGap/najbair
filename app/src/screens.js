@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, ImageBackground, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, formatNGN, imageForItem, images, radius, shadow } from './theme';
 import { Button, Card, Chip, LogoTile, Muted, PillInput, SectionHead, Stars, TestBanner, Title } from './ui';
-import { COLD_START_HINT, createBookingFromQuote, createQuote, fetchTripsAndBookings, getToken, login, register } from './api';
+import { COLD_START_HINT, createBookingFromQuote, createQuote, fetchTripsAndBookings, getToken, login, register, testPayBooking } from './api';
 
 const ratingFor = (item) => {
   const seed = String(item.title || '').split('').reduce((a, c) => a + c.charCodeAt(0), 0);
@@ -277,6 +277,7 @@ export function CheckoutScreen({ item, onBooked, go }) {
   const [name, setName] = useState(''); const [phone, setPhone] = useState(''); const [email, setEmail] = useState('');
   const [method, setMethod] = useState('Bank transfer'); const [quantity, setQuantity] = useState(1);
   const [quote, setQuote] = useState(null); const [busy, setBusy] = useState(false); const [error, setError] = useState('');
+  const [created, setCreated] = useState(null); const [paid, setPaid] = useState(false);
   const signedIn = !!getToken();
   async function loadQuote(qty) {
     if (!signedIn || !item.sku) return;
@@ -297,11 +298,21 @@ export function CheckoutScreen({ item, onBooked, go }) {
     setBusy(true); setError('');
     try {
       const result = await createBookingFromQuote({ quoteId: quote.id, details: { traveller: { name, phone, email }, paymentMethodTest: method } });
-      onBooked(result);
+      setCreated(result); // booking saved pending_payment; test-pay step below
     } catch (e) {
       setError(e.message);
       if (e.code === 'quote_expired' || e.code === 'quote_already_used') setQuote(null);
     } finally { setBusy(false); }
+  }
+  async function payTest() {
+    if (!created || !created.booking) return;
+    setBusy(true); setError('');
+    try {
+      const result = await testPayBooking(created.booking.id);
+      setPaid(true);
+      onBooked({ booking: { ...result.booking, order: result.order }, order: result.order });
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
   }
   const lockedNGN = quote ? Math.round(quote.customerAmountMinor / 100) : null;
   const expiry = quote ? new Date(quote.expiresAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null;
@@ -367,6 +378,17 @@ export function CheckoutScreen({ item, onBooked, go }) {
               </Pressable>
             ))}
           </View>
+          {!!created && (
+            <View style={s.lockedBox}>
+              <Text style={s.lockedGlyph}>{paid ? '✓' : '₦'}</Text>
+              <View style={s.flex}>
+                <Text style={s.lockedTitle}>{paid ? 'Test paid ✓' : 'Booking saved: ' + (created.booking.reference || '')}</Text>
+                <Muted>{paid ? 'Test money circle complete — supplier step is next. No real money moved.' : 'Now complete the test money circle. No real money moves.'}</Muted>
+                {!paid && <Button arrow disabled={busy} title={'Pay test ' + formatNGN(lockedNGN || 0)} onPress={payTest} />}
+                {!paid && <Button secondary disabled={busy} title="Pay later in My Trips" onPress={() => onBooked(created)} />}
+              </View>
+            </View>
+          )}
           {!!error && <View style={s.errorBox}><Text style={s.errorText}>{error}</Text></View>}
           {busy && <View style={s.busyRow}><ActivityIndicator color={colors.navy} /><Muted style={s.busyText}>{COLD_START_HINT}</Muted></View>}
         </View>
@@ -376,8 +398,8 @@ export function CheckoutScreen({ item, onBooked, go }) {
           <Text style={s.stickyPrice}>{lockedNGN !== null ? formatNGN(lockedNGN) : '—'}</Text>
           <Text style={s.itemMeta}>{quote ? `Locked until ${expiry}` : 'Waiting for locked price'}</Text>
         </View>
-        <Pressable disabled={busy || !quote} onPress={pay} style={[s.stickyBtn, (busy || !quote) && s.disabled]}>
-          <Text style={s.stickyBtnText}>{busy ? 'Please wait…' : 'Book (test)'}</Text><Text style={s.stickyBtnArrow}>→</Text>
+        <Pressable disabled={busy || !quote || !!created} onPress={pay} style={[s.stickyBtn, (busy || !quote || !!created) && s.disabled]}>
+          <Text style={s.stickyBtnText}>{busy ? 'Please wait…' : created ? 'Booked ✓' : 'Book (test)'}</Text><Text style={s.stickyBtnArrow}>→</Text>
         </Pressable>
       </View>
     </View>
@@ -395,7 +417,7 @@ function QrPattern({ seed }) {
   );
 }
 
-function VoucherCard({ b, index }) {
+function VoucherCard({ b, index, onTestPay, paying }) {
   const title = b.title || (b.service && b.service.title) || 'Najbair booking';
   const amount = b.order && b.order.customerAmountMinor !== undefined ? b.order.customerAmountMinor : b.customerAmountMinor;
   const status = String(b.status || 'TEST').replace(/_/g, ' ');
@@ -419,6 +441,10 @@ function VoucherCard({ b, index }) {
           <Text style={s.voucherRef}>{b.reference || '—'}</Text>
           {amount !== undefined && amount !== null && <Text style={s.voucherAmount}>{formatNGN(Math.round(amount / 100))}</Text>}
           {b.status === 'pending_payment' && <Muted>Test booking saved on backend. No real payment taken yet.</Muted>}
+          {b.status === 'paid_awaiting_supplier' && <Muted>✓ Test paid — awaiting supplier (test). No real money moved.</Muted>}
+          {b.status === 'pending_payment' && amount !== undefined && amount !== null && !!onTestPay && (
+            <Button arrow disabled={paying} title={paying ? 'Paying test…' : 'Pay test ' + formatNGN(Math.round(amount / 100))} onPress={() => onTestPay(b)} />
+          )}
         </View>
         <QrPattern seed={b.reference} />
       </View>
@@ -427,13 +453,21 @@ function VoucherCard({ b, index }) {
 }
 
 export function TripsScreen({ bookings, go }) {
-  const [remote, setRemote] = useState(null); const [busy, setBusy] = useState(false); const [error, setError] = useState('');
+  const [remote, setRemote] = useState(null); const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [payingId, setPayingId] = useState(null);
   async function refresh() {
     if (!getToken()) return;
     setBusy(true); setError('');
     try { const data = await fetchTripsAndBookings(); setRemote(data.bookings); }
     catch (e) { setError(e.message); }
     finally { setBusy(false); }
+  }
+  async function payTest(b) {
+    setPayingId(b.id); setError('');
+    try {
+      const result = await testPayBooking(b.id);
+      setRemote((list) => (list || bookings).map((x) => x.id === b.id ? { ...result.booking, order: result.order } : x));
+    } catch (e) { setError(e.message); }
+    finally { setPayingId(null); }
   }
   useEffect(() => { refresh(); }, []);
   const list = remote !== null ? remote : bookings;
@@ -454,7 +488,7 @@ export function TripsScreen({ bookings, go }) {
             <Button arrow title="Start booking" onPress={() => go('home')} />
           </View>
         )}
-        {list.map((b, i) => <VoucherCard key={b.id || b.reference || i} b={b} index={i} />)}
+        {list.map((b, i) => <VoucherCard key={b.id || b.reference || i} b={b} index={i} onTestPay={getToken() ? payTest : null} paying={payingId === b.id} />)}
         {!!getToken() && <Button secondary disabled={busy} title="Refresh from backend" onPress={refresh} />}
       </View>
     </ScrollView>
