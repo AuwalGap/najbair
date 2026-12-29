@@ -1,0 +1,23 @@
+# Render FREE testing only: free services sleep after idle and free
+# Postgres expires. Real customers/payments belong on the VPS.
+services:
+  - type: web
+    name: najbair-backend-test
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_FILE
+        value: /app/data/db.json
+      - key: AUTH_SECRET
+        sync: false
+      - key: PAYMENT_WEBHOOK_SECRET
+        sync: false
+      - key: ALKISWAH_WEBHOOK_SECRET
+        sync: false
+      - key: ALKISWAH_API_KEY
+        sync: false
+      - key: ALKISWAH_BASE_URL
+        value: https://www.kiswahumrahcab.com/api/v1

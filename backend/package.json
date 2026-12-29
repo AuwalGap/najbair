@@ -1,0 +1,13 @@
+{
+  "name": "najbair-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Najbair automatic booking backend MVP (zero runtime dependencies)",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test",
+    "check": "node --check src/server.mjs && node --test"
+  }
+}

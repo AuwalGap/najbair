@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "Najbair",
+    "slug": "najbair",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "najbair",
+    "userInterfaceStyle": "light",
+    "splash": { "backgroundColor": "#001b48" },
+    "ios": { "supportsTablet": true, "bundleIdentifier": "com.najbair.app" },
+    "android": { "package": "com.najbair.app" },
+    "web": { "bundler": "metro" }
+  }
+}
