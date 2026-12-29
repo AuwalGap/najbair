@@ -180,3 +180,19 @@ test('provider adapters refuse without env keys (no accidental live calls)', asy
   const platnova = await call(base, 'GET', '/api/providers/platnova/status', { token });
   assert.equal(platnova.body.configured, false);
 });
+
+test('serves exported web app at /app without breaking health', async (t) => {
+  const { base } = await start(t);
+  const app = await fetch(base + '/app');
+  assert.equal(app.status, 200);
+  const html = await app.text();
+  assert.match(html, /<title>Najbair<\/title>/);
+  const asset = html.match(/src="(\/app\/[^"]+\.js)"/)?.[1];
+  assert.ok(asset, 'index references /app JS bundle');
+  const js = await fetch(base + asset);
+  assert.equal(js.status, 200);
+  assert.match(js.headers.get('content-type'), /javascript/);
+  const health = await call(base, 'GET', '/health');
+  assert.equal(health.status, 200);
+  assert.equal(health.body.ok, true);
+});

@@ -1,4 +1,5 @@
 import http from 'node:http';
+import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,6 +30,18 @@ export function verifyPaymentSignature(raw, header, secret) {
   if (!secret || !header) return false;
   const expected = crypto.createHmac('sha256', secret).update(raw).digest('hex');
   return timingSafeHexEqual(String(header).trim(), expected);
+}
+
+
+const APP_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public', 'app');
+const MIME = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.json':'application/json', '.css':'text/css', '.png':'image/png', '.jpg':'image/jpeg', '.svg':'image/svg+xml', '.ico':'image/x-icon' };
+function serveApp(reqPath, res, send) {
+  const rel = decodeURIComponent(reqPath.replace(/^\/app\/?/, '')) || 'index.html';
+  const file = path.normalize(path.join(APP_DIR, rel));
+  const target = file.startsWith(APP_DIR) && fs.existsSync(file) && fs.statSync(file).isFile() ? file : path.join(APP_DIR, 'index.html');
+  if (!fs.existsSync(target)) return false;
+  send(res, 200, fs.readFileSync(target), MIME[path.extname(target)] || 'application/octet-stream');
+  return true;
 }
 
 export function createApp({ store, env = process.env, alkiswah, platnova } = {}) {
@@ -93,6 +106,7 @@ export function createApp({ store, env = process.env, alkiswah, platnova } = {})
       if (raw) { try { body = JSON.parse(raw); } catch { return fail(res, 400, 'bad_json', 'Request body must be JSON'); } }
       try {
         if (route === 'GET /') return send(res, 200, 'Najbair backend is live. Health: GET /health · API: /api · Webhooks: POST /webhooks/payment, POST /webhooks/alkiswah', 'text/plain');
+        if (req.method === 'GET' && (url.pathname === '/app' || url.pathname.startsWith('/app/'))) { if (serveApp(url.pathname, res, send)) return; return fail(res, 404, 'app_not_built', 'App build not found'); }
         if (route === 'GET /health') return send(res, 200, { ok: true, service: 'najbair-backend', time: new Date().toISOString(), providers: { alkiswah: providers.alkiswah.configured, platnova: providers.platnova.configured } });
 
         // ---------- Auth ----------

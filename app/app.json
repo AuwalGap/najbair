@@ -6,9 +6,21 @@
     "orientation": "portrait",
     "scheme": "najbair",
     "userInterfaceStyle": "light",
-    "splash": { "backgroundColor": "#001b48" },
-    "ios": { "supportsTablet": true, "bundleIdentifier": "com.najbair.app" },
-    "android": { "package": "com.najbair.app" },
-    "web": { "bundler": "metro" }
+    "splash": {
+      "backgroundColor": "#001b48"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.najbair.app"
+    },
+    "android": {
+      "package": "com.najbair.app"
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-asset"
+    ]
   }
 }

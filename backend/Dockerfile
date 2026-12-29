@@ -3,6 +3,7 @@ WORKDIR /app
 ENV NODE_ENV=production PORT=3000 DATA_FILE=/app/data/db.json
 COPY package.json ./
 COPY src ./src
+COPY public ./public
 RUN mkdir -p /app/data && chown -R node:node /app
 USER node
 EXPOSE 3000
