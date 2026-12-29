@@ -32,8 +32,8 @@ npm test               # node --test, 8 tests
 | GET /api/bookings · /:id · POST /:id/cancel | Bearer | Own bookings; detail includes order + ledger. Paid cancel → `cancellation_requested` (provider cancel + refund still required) |
 | GET /api/orders · /:id | Bearer | Own orders + ledger entries |
 | POST /api/bookings/:id/test-pay | Bearer (owner) | TEST money circle only: 403 unless `ALLOW_TEST_PAYMENTS=true`. Idempotent; marks order paid, writes the 4 ledger entries once, booking → `paid_awaiting_supplier`, clearly flagged `testPayment` |
-| GET /admin | – | Admin dashboard page (navy/gold); token typed in page, kept in memory only |
-| GET /api/admin/summary · /api/admin/bookings | `x-admin-token` header | 401 when `ADMIN_TOKEN` unset/wrong (timing-safe). Totals from ledger: customer collected, supplier payable, fees, margin (net of refunds), bookings by status; bookings joined with order + customer |
+| GET /admin | – | Professional admin dashboard (navy/gold, sidebar menus: Dashboard, Bookings, Payments, Ledger, Customers, Quotes, Catalogue, Suppliers, Settings); token typed in page, kept in memory only |
+| GET /api/admin/* (summary, bookings, bookings/:id, orders, ledger, customers, quotes, catalogue, suppliers, settings, activity) | `x-admin-token` header | 401 when `ADMIN_TOKEN` unset/wrong (timing-safe). Read-only. Search/filter/pagination on lists; money totals from ledger (net of refunds); today/7-day Africa/Lagos; secret values never returned, only set/not-set flags |
 | POST /webhooks/payment | HMAC | Mock payment provider (below) |
 | POST /webhooks/alkiswah | HMAC | Al Kiswah status updates (below) |
 | GET /api/providers/alkiswah/products · POST quote/book/cancel | Bearer | Adapter proxy; 503 until `ALKISWAH_API_KEY` env is set |

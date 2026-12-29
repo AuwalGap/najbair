@@ -8,7 +8,8 @@ import { hashPassword, verifyPassword, signToken, verifyToken, publicUser } from
 import { AlKiswahAdapter } from './providers/alkiswah.mjs';
 import { PlatnovaAdapter } from './providers/platnova.mjs';
 import { findCatalogueItem, priceItem, publicCatalogue } from './catalogue.mjs';
-import { ADMIN_PAGE_HTML, adminBookings, adminSummary, isAdminRequest } from './admin.mjs';
+import { adminActivity, adminBookingDetail, adminBookings, adminCatalogue, adminCustomers, adminLedger, adminOrders, adminQuotes, adminSettings, adminSummary, adminSuppliers, isAdminRequest } from './admin.mjs';
+import { ADMIN_PAGE_HTML } from './admin-page.mjs';
 
 const ref = (prefix) => `${prefix}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 
@@ -112,10 +113,26 @@ export function createApp({ store, env = process.env, alkiswah, platnova } = {})
 
         // ---------- Admin (ADMIN_TOKEN header; closed when unset) ----------
         if (route === 'GET /admin') return send(res, 200, ADMIN_PAGE_HTML, 'text/html; charset=utf-8');
-        if (route === 'GET /api/admin/summary' || route === 'GET /api/admin/bookings') {
+        if (req.method === 'GET' && url.pathname.startsWith('/api/admin/')) {
           if (!isAdminRequest(req, env)) return fail(res, 401, 'admin_unauthorized', 'Valid x-admin-token header required');
+          const q = Object.fromEntries(url.searchParams);
           if (route === 'GET /api/admin/summary') return send(res, 200, adminSummary(db, env));
-          return send(res, 200, { bookings: adminBookings(db, url.searchParams.get('limit')) });
+          if (route === 'GET /api/admin/bookings') return send(res, 200, adminBookings(db, { ...q, pageSize: q.pageSize || q.limit }));
+          const adminBookingMatch = url.pathname.match(/^\/api\/admin\/bookings\/([^/]+)$/);
+          if (adminBookingMatch) {
+            const detail = adminBookingDetail(db, decodeURIComponent(adminBookingMatch[1]));
+            if (!detail) return fail(res, 404, 'not_found', 'Booking not found');
+            return send(res, 200, detail);
+          }
+          if (route === 'GET /api/admin/orders') return send(res, 200, adminOrders(db, q));
+          if (route === 'GET /api/admin/ledger') return send(res, 200, adminLedger(db, q));
+          if (route === 'GET /api/admin/customers') return send(res, 200, adminCustomers(db, q));
+          if (route === 'GET /api/admin/quotes') return send(res, 200, adminQuotes(db, q));
+          if (route === 'GET /api/admin/catalogue') return send(res, 200, adminCatalogue(env));
+          if (route === 'GET /api/admin/suppliers') return send(res, 200, adminSuppliers(db, env, providers));
+          if (route === 'GET /api/admin/settings') return send(res, 200, adminSettings(db, env, providers));
+          if (route === 'GET /api/admin/activity') return send(res, 200, adminActivity(db, q));
+          return fail(res, 404, 'not_found', 'Admin route not found');
         }
 
         // ---------- Auth ----------

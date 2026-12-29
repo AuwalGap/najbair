@@ -281,3 +281,87 @@ test('admin: token required (unset/wrong 401), summary totals + bookings, /admin
   assert.match(html, /x-admin-token/);
   assert.ok(!html.includes('test-admin-token'), 'admin page must not contain the token value');
 });
+
+test('admin dashboard APIs: filters, detail, orders, ledger, customers, quotes, catalogue, suppliers, settings, activity', async (t) => {
+  const { base } = await start(t, { ALLOW_TEST_PAYMENTS: 'true', ADMIN_TOKEN: 'dash-token' });
+  const H = { headers: { 'x-admin-token': 'dash-token' } };
+  const token = await register(base);
+  const other = await register(base, 'amina@example.com');
+  const paid = (await quoteAndBook(base, token, 'flight-abuja-madinah-economy')).created.body;
+  await call(base, 'POST', `/api/bookings/${paid.booking.id}/test-pay`, { token, body: {} });
+  await quoteAndBook(base, other, 'transfer-makkah-ziyarat-sedan'); // pending
+  await call(base, 'POST', '/api/quotes', { token, body: { sku: 'hotel-makkah-standard', quantity: 2 } }); // active quote
+
+  // Every admin endpoint is closed without the token.
+  for (const path of ['summary', 'bookings', `bookings/${paid.booking.id}`, 'orders', 'ledger', 'customers', 'quotes', 'catalogue', 'suppliers', 'settings', 'activity']) {
+    assert.equal((await call(base, 'GET', `/api/admin/${path}`)).status, 401, path);
+    assert.equal((await call(base, 'GET', `/api/admin/${path}`, { headers: { 'x-admin-token': 'wrong' } })).status, 401, path);
+  }
+
+  const summary = (await call(base, 'GET', '/api/admin/summary', H)).body;
+  assert.equal(summary.bookingsTotal, 2);
+  assert.equal(summary.byService.flight.bookings, 1);
+  assert.equal(summary.byProvider.platnova.paidBookings, 1);
+  assert.equal(summary.revenueByDay.length, 7);
+  assert.equal(summary.today.customerCollected, 87_500_000);
+  assert.equal(summary.today.marginRetained, 7_437_500);
+  assert.equal(summary.recentBookings.length, 2);
+  assert.ok(summary.recentActivity.length >= 1);
+
+  const filtered = (await call(base, 'GET', '/api/admin/bookings?status=pending_payment&serviceType=transfer', H)).body;
+  assert.equal(filtered.total, 1);
+  assert.equal(filtered.rows[0].customer.email, 'amina@example.com');
+  const searched = (await call(base, 'GET', `/api/admin/bookings?q=${paid.booking.reference}`, H)).body;
+  assert.equal(searched.total, 1);
+  const paged = (await call(base, 'GET', '/api/admin/bookings?pageSize=1&page=2', H)).body;
+  assert.equal(paged.rows.length, 1);
+  assert.equal(paged.pages, 2);
+
+  const detail = (await call(base, 'GET', `/api/admin/bookings/${paid.booking.id}`, H)).body;
+  assert.equal(detail.reference, paid.booking.reference);
+  assert.equal(detail.quote.sku, 'flight-abuja-madinah-economy');
+  assert.equal(detail.ledger.length, 4);
+  assert.equal(detail.paymentEvents.length, 1);
+  assert.equal((await call(base, 'GET', '/api/admin/bookings/nope', H)).status, 404);
+
+  const orders = (await call(base, 'GET', '/api/admin/orders?status=paid', H)).body;
+  assert.equal(orders.total, 1);
+  assert.equal(orders.rows[0].marginMinor, 7_437_500);
+  const ledger = (await call(base, 'GET', '/api/admin/ledger?type=margin_retained', H)).body;
+  assert.equal(ledger.total, 1);
+  assert.equal(ledger.byType.customer_payment.amountMinor, 87_500_000);
+
+  const customers = (await call(base, 'GET', '/api/admin/customers', H)).body;
+  assert.equal(customers.total, 2);
+  assert.equal(customers.rows[0].totalSpentMinor, 87_500_000);
+  assert.equal(customers.rows[0].passwordHash, undefined);
+
+  const quotes = (await call(base, 'GET', '/api/admin/quotes?status=active', H)).body;
+  assert.equal(quotes.total, 1);
+  assert.equal(quotes.rows[0].quantity, 2);
+
+  const catalogue = (await call(base, 'GET', '/api/admin/catalogue', H)).body;
+  assert.equal(catalogue.items.length, 15);
+  assert.equal(catalogue.sample, true);
+  assert.ok(catalogue.items.every(i => i.marginMinor > 0));
+
+  const suppliers = (await call(base, 'GET', '/api/admin/suppliers', H)).body;
+  assert.equal(suppliers.suppliers.length, 2);
+  assert.equal(suppliers.suppliers.find(s => s.id === 'alkiswah').configured, false);
+  assert.ok(!JSON.stringify(suppliers).includes('dash-token'));
+
+  const settings = (await call(base, 'GET', '/api/admin/settings', H)).body;
+  assert.equal(settings.secretsSet.ADMIN_TOKEN, true);
+  assert.equal(settings.testPaymentsEnabled, true);
+  assert.ok(settings.warnings.some(w => w.includes('Test payments')));
+  assert.ok(!JSON.stringify(settings).includes('dash-token'), 'settings must never leak secret values');
+
+  const activity = (await call(base, 'GET', '/api/admin/activity', H)).body;
+  assert.ok(activity.rows.some(a => a.type === 'payment.test_confirmed'));
+
+  const html = await (await fetch(base + '/admin')).text();
+  for (const label of ['Dashboard', 'Bookings', 'Payments', 'Ledger', 'Customers', 'Quotes', 'Catalogue', 'Suppliers', 'Settings']) {
+    assert.ok(html.includes(label), `admin page menu: ${label}`);
+  }
+  assert.ok(!html.includes('dash-token'));
+});
