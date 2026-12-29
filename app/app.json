@@ -1,26 +1,41 @@
 {
-  "expo": {
-    "name": "Najbair",
-    "slug": "najbair",
-    "version": "0.1.0",
-    "orientation": "portrait",
-    "scheme": "najbair",
-    "userInterfaceStyle": "light",
-    "splash": {
-      "backgroundColor": "#001b48"
-    },
-    "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "com.najbair.app"
-    },
-    "android": {
-      "package": "com.najbair.app"
-    },
-    "web": {
-      "bundler": "metro"
-    },
-    "plugins": [
-      "expo-asset"
-    ]
-  }
+    "expo": {
+        "android": {
+            "adaptiveIcon": {
+                "backgroundColor": "#001b48",
+                "foregroundImage": "./assets/adaptive-icon.png"
+            },
+            "package": "com.najbair.app",
+            "versionCode": 1
+        },
+        "description": "Najbair \u2014 Hotels, Flights and Transfers in Saudi Arabia, paid in Naira.",
+        "icon": "./assets/icon.png",
+        "ios": {
+            "buildNumber": "1",
+            "bundleIdentifier": "com.najbair.app",
+            "supportsTablet": true
+        },
+        "name": "Najbair",
+        "orientation": "portrait",
+        "plugins": [
+            "expo-asset"
+        ],
+        "primaryColor": "#001b48",
+        "runtimeVersion": {
+            "policy": "appVersion"
+        },
+        "scheme": "najbair",
+        "slug": "najbair",
+        "splash": {
+            "backgroundColor": "#001b48",
+            "image": "./assets/splash.png",
+            "resizeMode": "contain"
+        },
+        "userInterfaceStyle": "light",
+        "version": "1.0.0",
+        "web": {
+            "bundler": "metro",
+            "favicon": "./assets/favicon.png"
+        }
+    }
 }

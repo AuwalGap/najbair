@@ -1,9 +1,36 @@
 {
-  "cli": { "version": ">= 12.0.0" },
-  "build": {
-    "development": { "developmentClient": true, "distribution": "internal" },
-    "preview": { "distribution": "internal", "android": { "buildType": "apk" } },
-    "production": { "autoIncrement": true }
-  },
-  "submit": { "production": {} }
+    "build": {
+        "development": {
+            "developmentClient": true,
+            "distribution": "internal",
+            "env": {
+                "EXPO_PUBLIC_API_URL": "https://najbair.onrender.com"
+            }
+        },
+        "preview": {
+            "android": {
+                "buildType": "apk"
+            },
+            "distribution": "internal",
+            "env": {
+                "EXPO_PUBLIC_API_URL": "https://najbair.onrender.com"
+            }
+        },
+        "production": {
+            "android": {
+                "buildType": "app-bundle"
+            },
+            "autoIncrement": true,
+            "env": {
+                "EXPO_PUBLIC_API_URL": "https://najbair.onrender.com"
+            }
+        }
+    },
+    "cli": {
+        "appVersionSource": "local",
+        "version": ">= 12.0.0"
+    },
+    "submit": {
+        "production": {}
+    }
 }
