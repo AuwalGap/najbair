@@ -1,0 +1,23 @@
+# Render FREE testing only. Real customers/payments belong on Truehost VPS.
+services:
+  - type: web
+    name: najbair-backend-test
+    runtime: docker
+    plan: free
+    rootDir: backend
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_FILE
+        value: /app/data/db.json
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: PAYMENT_WEBHOOK_SECRET
+        sync: false
+      - key: ALKISWAH_WEBHOOK_SECRET
+        sync: false
+      - key: ALKISWAH_API_KEY
+        sync: false
+      - key: ALKISWAH_BASE_URL
+        value: https://www.kiswahumrahcab.com/api/v1
