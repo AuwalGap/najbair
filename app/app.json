@@ -1,41 +1,47 @@
 {
-    "expo": {
-        "android": {
-            "adaptiveIcon": {
-                "backgroundColor": "#001b48",
-                "foregroundImage": "./assets/adaptive-icon.png"
-            },
-            "package": "com.najbair.app",
-            "versionCode": 1
-        },
-        "description": "Najbair \u2014 Hotels, Flights and Transfers in Saudi Arabia, paid in Naira.",
-        "icon": "./assets/icon.png",
-        "ios": {
-            "buildNumber": "1",
-            "bundleIdentifier": "com.najbair.app",
-            "supportsTablet": true
-        },
-        "name": "Najbair",
-        "orientation": "portrait",
-        "plugins": [
-            "expo-asset"
-        ],
-        "primaryColor": "#001b48",
-        "runtimeVersion": {
-            "policy": "appVersion"
-        },
-        "scheme": "najbair",
-        "slug": "najbair",
-        "splash": {
-            "backgroundColor": "#001b48",
-            "image": "./assets/splash.png",
-            "resizeMode": "contain"
-        },
-        "userInterfaceStyle": "light",
-        "version": "1.0.0",
-        "web": {
-            "bundler": "metro",
-            "favicon": "./assets/favicon.png"
-        }
+  "expo": {
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#001b48",
+        "foregroundImage": "./assets/adaptive-icon.png"
+      },
+      "package": "com.najbair.app",
+      "versionCode": 1
+    },
+    "description": "Najbair \u2014 Hotels, Flights and Transfers in Saudi Arabia, paid in Naira.",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "buildNumber": "1",
+      "bundleIdentifier": "com.najbair.app",
+      "supportsTablet": true
+    },
+    "name": "Najbair",
+    "orientation": "portrait",
+    "plugins": [
+      "expo-asset"
+    ],
+    "primaryColor": "#001b48",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "scheme": "najbair",
+    "slug": "venuxws",
+    "splash": {
+      "backgroundColor": "#001b48",
+      "image": "./assets/splash.png",
+      "resizeMode": "contain"
+    },
+    "userInterfaceStyle": "light",
+    "version": "1.0.0",
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/favicon.png"
+    },
+    "owner": "venuxwss-team",
+    "extra": {
+      "eas": {
+        "projectId": "0964ae91-9219-466a-9c85-caaef6cea6b9"
+      }
     }
+  }
 }
