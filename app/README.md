@@ -7,8 +7,11 @@ No real payment, supplier booking, store binary or deployment is included.
 - `App.js`, `src/screens.js` — splash, login/create account/guest, Home,
   Hotels, Flights, Transfers list/detail, one-service Naira checkout,
   My Trips, Profile and Support. Navy `#001b48`, gold `#c8a24a`.
-- `src/api.js` — reads public `EXPO_PUBLIC_API_URL`; without it, uses
-  clearly labelled mock/test data. Supplier secrets must never be in the app.
+- `src/api.js` — backend client. `EXPO_PUBLIC_API_URL` defaults to the live
+  Render TEST backend `https://najbair.onrender.com`. Real register/login
+  (token in memory only — TODO expo-secure-store before launch), backend
+  catalogue with clearly labelled offline mock fallback, locked quotes and
+  quote-only bookings. Supplier secrets must never be in the app.
 - `src/mock.js` — sample hotels, flights and transfers.
 - `web/index.html` — simple static website sharing Najbair branding.
   Open it in a browser, or serve the `web/` folder with any static host later.
@@ -22,17 +25,21 @@ on Expo EAS cloud, not on Prince's laptop.
 ```bash
 npm install
 npx expo install --fix
-EXPO_PUBLIC_API_URL=https://your-backend.example.com npx expo start
+npx expo start   # defaults to https://najbair.onrender.com (TEST backend)
 ```
 
 Scan the QR code with Expo Go for a quick test, or press `w` for web.
-Leave `EXPO_PUBLIC_API_URL` unset to stay in mock TEST MODE.
+Guest mode browses offline sample prices; sign in for backend catalogue.
 
-Expected backend endpoints when ready:
-- `GET /catalog` returning `{ hotels: [], flights: [], transfers: [] }`
-- `POST /bookings` accepting one service, traveller, payment method and
-  `amountNGN`, returning at least `{ reference, status }`
-Payment confirmation must happen on the backend before supplier booking.
+Backend contract used (see ../backend/README.md):
+- `POST /api/auth/register` / `POST /api/auth/login` -> `{ user, token }`
+- `GET /api/catalogue` (Bearer) -> sample server prices by sku
+- `POST /api/quotes { sku, quantity }` -> locked price + expiresAt
+- `POST /api/bookings { quoteId, details }` -> booking + order.
+  The app NEVER sends prices; amounts come only from the locked quote.
+- `GET /api/trips`, `GET /api/bookings` for My Trips.
+Render free tier cold start can take ~1 minute; app shows waking/retry.
+Payment is still TEST/no real payment; booking lands as pending_payment.
 
 ## Cloud builds with EAS (Android + iPhone)
 Management owns store accounts and approvals. Do not buy accounts or submit
