@@ -15,7 +15,7 @@ Postgres repository is switched on. No real keys are in this folder.
 cp .env.example .env   # fill secrets; or export them in your shell
 AUTH_SECRET=dev PAYMENT_WEBHOOK_SECRET=dev ALKISWAH_WEBHOOK_SECRET=dev npm start
 # http://localhost:3000/health
-npm test               # node --test, 4 tests
+npm test               # node --test, 5 tests
 ```
 
 ## API (JSON; money = integer kobo for NGN)
@@ -25,7 +25,10 @@ npm test               # node --test, 4 tests
 | POST /api/auth/register · /login | – | scrypt-hashed password, HMAC token (7 days) |
 | GET/PATCH /api/profile | Bearer | Own profile (never returns password hash) |
 | POST/GET /api/trips · GET /api/trips/:id | Bearer | Trips; detail includes its bookings |
-| POST /api/bookings | Bearer | One service = one booking + one order. Body: serviceType, title, tripId?, provider?, details, customerAmountMinor, supplierAmountMinor, paymentFeeMinor, supplierOriginal? Margin = customer − supplier − fee; negative margin is rejected |
+| GET /api/catalogue | Bearer | Server price list (sample/test prices, clearly marked) |
+| POST /api/quotes | Bearer | Create a server-priced locked quote. Body: sku, quantity? (hotel nights / flight passengers, 1–30), tripId?, details?. Returns quote id, customer/supplier/fee/margin in kobo, pricingBasis, expiresAt (default 30 min) |
+| GET /api/quotes/:id | Bearer | Own quote only |
+| POST /api/bookings | Bearer | One service = one booking + one order. Body: quoteId (required), tripId?, details?. Amounts/title/service come ONLY from the locked quote; client-sent price fields are ignored (`ignoredClientPrices: true`). Quote is single-use, owner-only, expiry enforced |
 | GET /api/bookings · /:id · POST /:id/cancel | Bearer | Own bookings; detail includes order + ledger. Paid cancel → `cancellation_requested` (provider cancel + refund still required) |
 | GET /api/orders · /:id | Bearer | Own orders + ledger entries |
 | POST /webhooks/payment | HMAC | Mock payment provider (below) |
@@ -101,6 +104,10 @@ Until then: JSON store = single process, small scale, back up `data/db.json`.
   checkout + webhook format and refund API before taking money.
 - Platnova flights/hotels are placeholders pending management account,
   written fees, and Travel enablement.
-- Prices must come from server-side quotes (supplier cost × FX + buffer +
-  fee + margin, short quote lock), never trusted from the client as now.
-- Add provider quote locking, customer notifications, and monitoring/alerts.
+- Prices now come from server-side locked quotes (`src/catalogue.mjs`),
+  never from the client — but catalogue prices are still SAMPLE/test:
+  transfers use the Al Kiswah list SAR × `NGN_PER_SAR` (default 400) with
+  an assumed 20%-below-list supplier net that is NOT agreed yet, and
+  hotels/flights are sample NGN. Replace with real supplier-API prices
+  (Platnova/Al Kiswah agreed net rates, live FX + buffer) before live money.
+- Add customer notifications and monitoring/alerts.

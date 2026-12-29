@@ -6,9 +6,8 @@ import { JsonStore } from './store.mjs';
 import { hashPassword, verifyPassword, signToken, verifyToken, publicUser } from './auth.mjs';
 import { AlKiswahAdapter } from './providers/alkiswah.mjs';
 import { PlatnovaAdapter } from './providers/platnova.mjs';
+import { findCatalogueItem, priceItem, publicCatalogue } from './catalogue.mjs';
 
-const SERVICE_TYPES = new Set(['flight', 'hotel', 'transfer']);
-const isInt = (n) => Number.isInteger(n) && n >= 0;
 const ref = (prefix) => `${prefix}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 
 function timingSafeHexEqual(a, b) {
@@ -197,28 +196,79 @@ export function createApp({ store, env = process.env, alkiswah, platnova } = {})
           return send(res, 200, { trip, bookings: db.find('bookings', b => b.tripId === trip.id && b.userId === user.id) });
         }
 
+        // ---------- Server-side locked quotes ----------
+        // Client picks a catalogue sku; server prices and locks amounts.
+        // Client-supplied prices are never accepted anywhere.
+        if (route === 'GET /api/catalogue') return send(res, 200, { items: publicCatalogue(env), sample: true, note: 'Test/sample prices. Real supplier prices replace these before live money.' });
+        if (route === 'POST /api/quotes') {
+          const item = findCatalogueItem(body.sku);
+          if (!item) return fail(res, 422, 'unknown_sku', 'sku must be a catalogue item; see GET /api/catalogue');
+          if (body.serviceType && body.serviceType !== item.serviceType)
+            return fail(res, 422, 'service_type_mismatch', `sku ${item.sku} is a ${item.serviceType}, not ${body.serviceType}`);
+          const quantity = body.quantity === undefined ? 1 : body.quantity;
+          if (!Number.isInteger(quantity) || quantity < 1 || quantity > 30)
+            return fail(res, 422, 'validation', 'quantity must be an integer 1-30 (nights for hotels, passengers for flights)');
+          if (body.tripId && !own(db.findOne('trips', t => t.id === body.tripId))) return fail(res, 404, 'not_found', 'Trip not found');
+          const priced = priceItem(item, { quantity, env });
+          if (priced.marginMinor < 0) return fail(res, 422, 'negative_margin', 'Server price does not cover supplier amount + payment fee; check NGN_PER_SAR / PAYMENT_FEE_BPS');
+          const ttlMinutes = Number(env.QUOTE_TTL_MINUTES) > 0 ? Number(env.QUOTE_TTL_MINUTES) : 30;
+          const quote = db.insert('quotes', {
+            userId: user.id, tripId: body.tripId || null, sku: item.sku,
+            serviceType: item.serviceType, provider: item.provider, title: item.title,
+            quantity, details: body.details || {}, currency: 'NGN', sample: true,
+            customerAmountMinor: priced.customerAmountMinor,
+            supplierAmountMinor: priced.supplierAmountMinor,
+            paymentFeeMinor: priced.paymentFeeMinor,
+            marginMinor: priced.marginMinor,
+            supplierOriginal: priced.supplierOriginal,
+            pricingBasis: priced.pricingBasis, ngnPerSar: priced.ngnPerSar,
+            status: 'active', usedAt: null, bookingId: null,
+            expiresAt: new Date(Date.now() + ttlMinutes * 60_000).toISOString(),
+          });
+          return send(res, 201, { quote });
+        }
+        const quoteMatch = url.pathname.match(/^\/api\/quotes\/([^/]+)$/);
+        if (req.method === 'GET' && quoteMatch) {
+          const quote = db.findOne('quotes', q => q.id === quoteMatch[1]);
+          if (!own(quote)) return fail(res, 404, 'not_found', 'Quote not found');
+          return send(res, 200, { quote });
+        }
+
         // One service at a time: each booking is its own order + checkout.
+        // Amounts come ONLY from the locked quote; any price fields the
+        // client sends are ignored (and reported back as ignored).
         if (route === 'POST /api/bookings') {
-          const { serviceType, title, tripId, provider, details, customerAmountMinor, supplierAmountMinor, paymentFeeMinor = 0, supplierOriginal } = body;
-          if (!SERVICE_TYPES.has(serviceType) || !title) return fail(res, 422, 'validation', 'serviceType (flight|hotel|transfer) and title required');
-          if (![customerAmountMinor, supplierAmountMinor, paymentFeeMinor].every(isInt) || customerAmountMinor === 0)
-            return fail(res, 422, 'validation', 'customerAmountMinor, supplierAmountMinor, paymentFeeMinor must be non-negative integers (kobo)');
-          const marginMinor = customerAmountMinor - supplierAmountMinor - paymentFeeMinor;
-          if (marginMinor < 0) return fail(res, 422, 'negative_margin', 'Customer price must cover supplier amount + payment fee');
+          if (!body.quoteId) return fail(res, 422, 'quote_required', 'Create a quote first: POST /api/quotes with a catalogue sku, then book with quoteId');
+          const quote = db.findOne('quotes', q => q.id === body.quoteId);
+          if (!own(quote)) return fail(res, 404, 'not_found', 'Quote not found');
+          if (quote.status === 'used' || quote.usedAt) return fail(res, 409, 'quote_already_used', 'Quote already used for a booking; create a new quote');
+          if (new Date(quote.expiresAt).getTime() <= Date.now()) {
+            db.update('quotes', quote.id, { status: 'expired' });
+            return fail(res, 410, 'quote_expired', 'Quote expired; create a new quote for current prices');
+          }
+          const tripId = body.tripId || quote.tripId || null;
           if (tripId && !own(db.findOne('trips', t => t.id === tripId))) return fail(res, 404, 'not_found', 'Trip not found');
+          const ignoredClientPrices = ['customerAmountMinor','supplierAmountMinor','paymentFeeMinor','marginMinor','priceNGN','amountMinor']
+            .some(k => body[k] !== undefined);
           const booking = db.insert('bookings', {
-            userId: user.id, tripId: tripId || null, serviceType, title,
-            provider: provider || (serviceType === 'transfer' ? 'alkiswah' : 'platnova'),
-            details: details || {}, status: 'pending_payment', providerRef: null, providerStatus: null,
+            userId: user.id, tripId, quoteId: quote.id, sku: quote.sku,
+            serviceType: quote.serviceType, title: quote.title,
+            provider: quote.provider,
+            details: { ...quote.details, ...(body.details || {}) },
+            status: 'pending_payment', providerRef: null, providerStatus: null,
             reference: ref('NJB'),
           });
           const order = db.insert('orders', {
-            userId: user.id, bookingId: booking.id, reference: ref('ORD'), status: 'awaiting_payment', currency: 'NGN',
-            customerAmountMinor, supplierAmountMinor, paymentFeeMinor, marginMinor,
-            supplierOriginal: supplierOriginal || null, // e.g. { amountMinor: 20000, currency: 'SAR' }
+            userId: user.id, bookingId: booking.id, quoteId: quote.id, reference: ref('ORD'), status: 'awaiting_payment', currency: 'NGN',
+            customerAmountMinor: quote.customerAmountMinor,
+            supplierAmountMinor: quote.supplierAmountMinor,
+            paymentFeeMinor: quote.paymentFeeMinor,
+            marginMinor: quote.marginMinor,
+            supplierOriginal: quote.supplierOriginal,
           });
           db.update('bookings', booking.id, { orderId: order.id });
-          return send(res, 201, { booking: db.findOne('bookings', b => b.id === booking.id), order });
+          db.update('quotes', quote.id, { status: 'used', usedAt: new Date().toISOString(), bookingId: booking.id });
+          return send(res, 201, { booking: db.findOne('bookings', b => b.id === booking.id), order, quote: db.findOne('quotes', q => q.id === quote.id), ignoredClientPrices });
         }
         if (route === 'GET /api/bookings') return send(res, 200, { bookings: db.find('bookings', b => b.userId === user.id) });
         const bookingMatch = url.pathname.match(/^\/api\/bookings\/([^/]+)(\/cancel)?$/);

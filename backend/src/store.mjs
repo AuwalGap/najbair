@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-const COLLECTIONS = ['users','trips','bookings','orders','ledger','webhookDeliveries','paymentEvents'];
+const COLLECTIONS = ['users','trips','quotes','bookings','orders','ledger','webhookDeliveries','paymentEvents'];
 const empty = () => Object.fromEntries(COLLECTIONS.map(c => [c, []]));
 
 /**
