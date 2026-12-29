@@ -6,7 +6,7 @@ export function TestBanner() {
   return (
     <View style={s.banner}>
       <View style={s.bannerDot} />
-      <Text style={s.bannerText}>TEST MODE · Sample prices · No real booking or payment</Text>
+      <Text style={s.bannerText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>TEST MODE · Sample prices · No real booking/payment</Text>
     </View>
   );
 }
@@ -73,9 +73,9 @@ export function LogoTile({ size = 76, dark }) {
 }
 
 const s = StyleSheet.create({
-  banner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, backgroundColor: colors.warnBg, paddingVertical: 7, paddingHorizontal: 12 },
+  banner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, backgroundColor: colors.warnBg, paddingVertical: 7, paddingHorizontal: 14, borderBottomWidth: 1, borderBottomColor: '#f0dfae' },
   bannerDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.gold },
-  bannerText: { color: colors.warnText, fontSize: 11.5, fontWeight: '700', letterSpacing: 0.2 },
+  bannerText: { flexShrink: 1, color: colors.warnText, fontSize: 11.5, fontWeight: '700', letterSpacing: 0.2, includeFontPadding: false },
   btn: { backgroundColor: colors.navy, borderRadius: radius.pill, minHeight: 54, paddingVertical: 15, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, marginTop: 12, ...shadow.card },
   btn2: { backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.border, shadowOpacity: 0.04 },
   disabled: { opacity: 0.5 },

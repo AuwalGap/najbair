@@ -13,7 +13,7 @@ export const shadow = {
   soft: { shadowColor: '#0a2547', shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
 };
 export const formatNGN = (n) => '₦' + Number(n || 0).toLocaleString('en-NG');
-const U = (id, w = 1200) => `https://images.unsplash.com/${id}?w=${w}&q=80&auto=format&fit=crop`;
+const U = (id, w = 900) => `https://images.unsplash.com/${id}?w=${w}&q=80&auto=format&fit=crop`;
 export const images = {
   makkah: U('photo-1591604129939-f1efa4d9f7fa'),
   makkahAlt: U('photo-1519817650390-64a93db51149'),

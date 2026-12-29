@@ -1,10 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, SafeAreaView, StatusBar as RNStatusBar, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { colors, radius, shadow } from './src/theme';
 import { mockCatalog } from './src/mock';
 import { clearSession, fetchCatalog } from './src/api';
 import { AuthScreen, CheckoutScreen, DetailScreen, HomeScreen, ListScreen, ProfileScreen, Splash, SupportScreen, TripsScreen } from './src/screens';
+
+// Android SafeAreaView does not inset for the status bar; pad manually so the
+// TEST MODE banner never sits under the clock/battery icons.
+const TOP_INSET = Platform.OS === 'android' ? (RNStatusBar.currentHeight || 24) : 0;
 
 const TABS = [
   ['home', 'Home', '⌂'],
@@ -27,7 +31,7 @@ export default function App() {
   if (splash) return <View style={s.frame}><StatusBar style="light" /><View style={s.column}><Splash /></View></View>;
   if (!user) return (
     <SafeAreaView style={s.frame}><StatusBar style="dark" />
-      <View style={s.column}><AuthScreen onDone={(u) => { setUser(u); go('home'); loadCatalog(); }} /></View>
+      <View style={[s.column, { paddingTop: TOP_INSET }]}><AuthScreen onDone={(u) => { setUser(u); go('home'); loadCatalog(); }} /></View>
     </SafeAreaView>
   );
 
@@ -43,7 +47,7 @@ export default function App() {
   const activeTab = TAB_FOR_ROUTE[route.name] || 'home';
   return (
     <SafeAreaView style={s.frame}><StatusBar style="dark" />
-      <View style={s.column}>
+      <View style={[s.column, { paddingTop: TOP_INSET }]}>
         <View style={s.main}>{screen}</View>
         <View style={s.tabWrap}>
           <View style={s.tabs}>
@@ -53,7 +57,7 @@ export default function App() {
                 <Pressable key={name} onPress={() => go(name)} style={[s.tab, active && s.tabActive]}>
                   <Text style={[s.tabGlyph, active && s.tabGlyphActive]}>{glyph}</Text>
                   <Text style={[s.tabText, active && s.tabTextActive]}>{label}</Text>
-                  {active ? <View style={s.tabDot} /> : null}
+                  <View style={[s.tabDot, !active && s.tabDotOff]} />
                 </Pressable>
               );
             })}
@@ -68,13 +72,14 @@ const s = StyleSheet.create({
   frame: { flex: 1, backgroundColor: '#dfe9f2', alignItems: 'center' },
   column: { flex: 1, width: '100%', maxWidth: 520, backgroundColor: colors.bg, ...shadow.lift },
   main: { flex: 1 },
-  tabWrap: { paddingHorizontal: 16, paddingBottom: 14, paddingTop: 6, backgroundColor: colors.bg },
+  tabWrap: { paddingHorizontal: 16, paddingBottom: Platform.OS === 'android' ? 12 : 6, paddingTop: 8, backgroundColor: colors.bg },
   tabs: { flexDirection: 'row', backgroundColor: '#fff', borderRadius: radius.xl, padding: 8, ...shadow.lift },
-  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, borderRadius: 20, gap: 2 },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 60, paddingVertical: 7, borderRadius: 20, gap: 1 },
   tabActive: { backgroundColor: colors.navy },
-  tabGlyph: { fontSize: 19, fontWeight: '800', color: colors.faint, lineHeight: 22 },
+  tabGlyph: { fontSize: 18, fontWeight: '800', color: colors.faint, lineHeight: 21, textAlign: 'center', includeFontPadding: false },
   tabGlyphActive: { color: colors.gold },
-  tabText: { fontSize: 11.5, fontWeight: '700', color: colors.muted },
+  tabText: { fontSize: 11.5, fontWeight: '700', color: colors.muted, lineHeight: 15, includeFontPadding: false },
   tabTextActive: { color: '#fff' },
-  tabDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.gold, marginTop: 1 },
+  tabDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.gold, marginTop: 2 },
+  tabDotOff: { backgroundColor: 'transparent' },
 });

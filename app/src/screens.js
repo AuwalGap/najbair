@@ -105,6 +105,7 @@ export function HomeScreen({ go, catalogSource, onRetryCatalog, user }) {
       <TestBanner />
       <ImageBackground source={{ uri: images.makkah }} style={s.hero} resizeMode="cover">
         <View style={s.heroOverlay} />
+        <View style={s.heroRing} /><View style={s.heroRingSmall} />
         <View style={s.heroTop}>
           <View>
             <Text style={s.heroHello}>Assalamu alaikum{user && user.name && user.name !== 'Guest' ? ', ' + user.name.split(' ')[0] : ''}</Text>
@@ -117,7 +118,7 @@ export function HomeScreen({ go, catalogSource, onRetryCatalog, user }) {
       </ImageBackground>
 
       <View style={s.searchCard}>
-        <PillInput icon="⌕" placeholder="Search Makkah, Madinah, Jeddah…" value={query} onChangeText={setQuery} style={s.searchInput} />
+        <PillInput icon="⌕" placeholder="Search Makkah, Madinah…" value={query} onChangeText={setQuery} style={s.searchInput} />
         <View style={s.searchMeta}>
           <View style={s.searchMetaItem}><Text style={s.searchMetaLabel}>DESTINATION</Text><Text style={s.searchMetaValue}>{query || 'Saudi Arabia'}</Text></View>
           <View style={s.searchMetaDivider} />
@@ -261,9 +262,9 @@ export function DetailScreen({ item, go }) {
         </View>
       </ScrollView>
       <View style={s.stickyBar}>
-        <View>
-          <Text style={s.stickyPrice}>{formatNGN(item.priceNGN)}<Text style={s.itemPriceSuffix}>{priceSuffix(item)}</Text></Text>
-          <Text style={s.itemMeta}>Sample price · locks at checkout</Text>
+        <View style={s.stickyPriceWrap}>
+          <Text style={s.stickyPrice} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{formatNGN(item.priceNGN)}<Text style={s.itemPriceSuffix}>{priceSuffix(item)}</Text></Text>
+          <Text style={s.itemMeta} numberOfLines={1}>Sample price · locks at checkout</Text>
         </View>
         <Pressable onPress={() => go('checkout', { item })} style={s.stickyBtn}><Text style={s.stickyBtnText}>Reserve</Text><Text style={s.stickyBtnArrow}>→</Text></Pressable>
       </View>
@@ -394,9 +395,9 @@ export function CheckoutScreen({ item, onBooked, go }) {
         </View>
       </ScrollView>
       <View style={s.stickyBar}>
-        <View>
-          <Text style={s.stickyPrice}>{lockedNGN !== null ? formatNGN(lockedNGN) : '—'}</Text>
-          <Text style={s.itemMeta}>{quote ? `Locked until ${expiry}` : 'Waiting for locked price'}</Text>
+        <View style={s.stickyPriceWrap}>
+          <Text style={s.stickyPrice} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{lockedNGN !== null ? formatNGN(lockedNGN) : '—'}</Text>
+          <Text style={s.itemMeta} numberOfLines={1}>{quote ? `Locked until ${expiry}` : 'Waiting for locked price'}</Text>
         </View>
         <Pressable disabled={busy || !quote || !!created} onPress={pay} style={[s.stickyBtn, (busy || !quote || !!created) && s.disabled]}>
           <Text style={s.stickyBtnText}>{busy ? 'Please wait…' : created ? 'Booked ✓' : 'Book (test)'}</Text><Text style={s.stickyBtnArrow}>→</Text>
@@ -512,7 +513,7 @@ export function ProfileScreen({ user, onLogout }) {
           <View style={s.avatar}><Text style={s.avatarText}>{initials}</Text></View>
           <View style={s.flex}>
             <Text style={s.profileName}>{(user && user.name) || 'Guest'}</Text>
-            <Muted>{(user && user.email) || 'Guest account'}</Muted>
+            <Text style={s.profileEmail}>{(user && user.email) || 'Guest account'}</Text>
             <View style={s.profilePill}><Text style={s.profilePillText}>{user && user.guest ? 'Browsing sample prices' : 'Signed in · test backend'}</Text></View>
           </View>
         </View>
@@ -525,7 +526,7 @@ export function ProfileScreen({ user, onLogout }) {
             </View>
           ))}
         </View>
-        <Muted style={s.versionText}>Najbair app version 0.1.0 (test)</Muted>
+        <Muted style={s.versionText}>Najbair app version 1.0.0 (test)</Muted>
         <Button secondary title="Log out" onPress={onLogout} />
       </View>
     </ScrollView>
@@ -572,8 +573,8 @@ const s = StyleSheet.create({
   pressed: { opacity: 0.92, transform: [{ scale: 0.995 }] },
   disabled: { opacity: 0.45 },
   noMargin: { marginBottom: 0 },
-  page: { paddingBottom: 40, backgroundColor: colors.bg, minHeight: '100%' },
-  pagePad: { paddingHorizontal: 20, paddingBottom: 36 },
+  page: { paddingBottom: 110, backgroundColor: colors.bg, minHeight: '100%' },
+  pagePad: { paddingHorizontal: 20, paddingBottom: 44 },
   pageSub: { marginBottom: 18 },
   cardTitle: { fontSize: 17, fontWeight: '800', color: colors.ink, marginBottom: 4 },
   body: { fontSize: 15, color: colors.text, lineHeight: 22, marginTop: 6 },
@@ -624,26 +625,26 @@ const s = StyleSheet.create({
   switchLink: { color: colors.navy, fontWeight: '800' },
   authNote: { textAlign: 'center', marginTop: 14, fontSize: 12.5 },
 
-  homePage: { paddingBottom: 20, backgroundColor: colors.bg },
-  hero: { minHeight: 330, paddingHorizontal: 22, paddingTop: 22, paddingBottom: 64, justifyContent: 'flex-end', backgroundColor: colors.navy },
+  homePage: { paddingBottom: 110, backgroundColor: colors.bg },
+  hero: { minHeight: 296, paddingHorizontal: 22, paddingTop: 20, paddingBottom: 58, overflow: 'hidden', justifyContent: 'flex-end', backgroundColor: colors.navy },
   heroOverlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,18,48,0.45)' },
   heroTop: { position: 'absolute', top: 20, left: 22, right: 22, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   heroHello: { color: colors.goldSoft, fontSize: 13.5, fontWeight: '700' },
   heroBrand: { color: '#fff', fontSize: 24, fontWeight: '800', letterSpacing: -0.4 },
   heroBadge: { backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', borderRadius: radius.pill, paddingHorizontal: 13, paddingVertical: 7 },
   heroBadgeText: { color: '#fff', fontWeight: '800', fontSize: 13 },
-  heroTitle: { color: '#fff', fontSize: 33, lineHeight: 40, fontWeight: '800', letterSpacing: -0.6 },
+  heroTitle: { color: '#fff', fontSize: 31, lineHeight: 37, fontWeight: '800', letterSpacing: -0.6 },
   heroSub: { color: '#dbe7f5', fontSize: 15, lineHeight: 21, marginTop: 10, maxWidth: 340 },
-  searchCard: { marginHorizontal: 20, marginTop: -42, backgroundColor: '#fff', borderRadius: radius.xl, padding: 18, ...shadow.lift },
+  searchCard: { marginHorizontal: 20, marginTop: -40, backgroundColor: '#fff', borderRadius: radius.xl, padding: 18, ...shadow.lift },
   searchInput: { marginBottom: 14 },
   searchMeta: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4 },
   searchMetaItem: { flex: 1 },
   searchMetaDivider: { width: 1, height: 34, backgroundColor: colors.line, marginHorizontal: 14 },
   searchMetaLabel: { fontSize: 10.5, letterSpacing: 1.4, color: colors.faint, fontWeight: '800' },
   searchMetaValue: { fontSize: 15, fontWeight: '700', color: colors.ink, marginTop: 3 },
-  serviceRow: { flexDirection: 'row', gap: 12, marginTop: 22 },
-  serviceTile: { flex: 1, backgroundColor: '#fff', borderRadius: radius.lg, paddingVertical: 18, paddingHorizontal: 10, alignItems: 'center', ...shadow.card },
-  serviceIcon: { width: 52, height: 52, borderRadius: 18, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  serviceRow: { flexDirection: 'row', gap: 12, marginTop: 20 },
+  serviceTile: { flex: 1, backgroundColor: '#fff', borderRadius: radius.lg, paddingVertical: 16, paddingHorizontal: 8, alignItems: 'center', ...shadow.card },
+  serviceIcon: { width: 50, height: 50, borderRadius: 17, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
   serviceGlyph: { color: colors.gold, fontSize: 23, fontWeight: '800' },
   serviceLabel: { fontSize: 15, fontWeight: '800', color: colors.ink },
   serviceNote: { fontSize: 11.5, color: colors.muted, marginTop: 3, textAlign: 'center' },
@@ -667,7 +668,7 @@ const s = StyleSheet.create({
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   liveDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.success },
 
-  listPage: { paddingBottom: 30, backgroundColor: colors.bg },
+  listPage: { paddingBottom: 110, backgroundColor: colors.bg },
   listHero: { minHeight: 190, paddingHorizontal: 22, paddingTop: 20, paddingBottom: 26, justifyContent: 'flex-end', backgroundColor: colors.navy },
   backBtn: { position: 'absolute', top: 18, left: 20, width: 42, height: 42, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.92)', alignItems: 'center', justifyContent: 'center', ...shadow.soft },
   backBtnText: { fontSize: 19, fontWeight: '800', color: colors.navy },
@@ -696,7 +697,7 @@ const s = StyleSheet.create({
   itemArrow: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' },
   itemArrowText: { color: colors.gold, fontSize: 18, fontWeight: '800' },
 
-  detailPage: { paddingBottom: 30, backgroundColor: colors.bg },
+  detailPage: { paddingBottom: 36, backgroundColor: colors.bg },
   detailHero: { height: 300, backgroundColor: colors.navy },
   detailRating: { position: 'absolute', right: 20, bottom: 44 },
   detailSheet: { marginTop: -30, marginHorizontal: 0, backgroundColor: colors.bg, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingHorizontal: 22, paddingTop: 24 },
@@ -704,13 +705,14 @@ const s = StyleSheet.create({
   lockNote: { flexDirection: 'row', gap: 12, alignItems: 'center', backgroundColor: colors.goldSoft, borderRadius: radius.md, padding: 15, marginTop: 20 },
   lockGlyph: { fontSize: 20, color: colors.goldDeep, fontWeight: '800' },
   lockText: { flex: 1, fontSize: 14, lineHeight: 20, color: '#5c4a14', fontWeight: '600' },
-  stickyBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, backgroundColor: '#fff', paddingHorizontal: 20, paddingVertical: 14, borderTopWidth: 1, borderTopColor: colors.line, ...shadow.lift },
-  stickyPrice: { fontSize: 22, fontWeight: '800', color: colors.navy, letterSpacing: -0.3 },
-  stickyBtn: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.navy, borderRadius: radius.pill, paddingHorizontal: 26, paddingVertical: 16 },
+  stickyBar: { flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: '#fff', paddingHorizontal: 18, paddingVertical: 13, borderTopWidth: 1, borderTopColor: colors.line, ...shadow.lift },
+  stickyPriceWrap: { flex: 1, minWidth: 0 },
+  stickyPrice: { fontSize: 21, fontWeight: '800', color: colors.navy, letterSpacing: -0.3 },
+  stickyBtn: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.navy, borderRadius: radius.pill, paddingHorizontal: 22, paddingVertical: 15 },
   stickyBtnText: { color: '#fff', fontSize: 15.5, fontWeight: '800' },
   stickyBtnArrow: { color: colors.gold, fontSize: 16, fontWeight: '800' },
 
-  checkoutPage: { paddingBottom: 34, backgroundColor: colors.bg },
+  checkoutPage: { paddingBottom: 40, backgroundColor: colors.bg },
   checkoutHead: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 18 },
   checkoutTitle: { marginBottom: 0 },
   backBtnLight: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', ...shadow.soft },
@@ -762,8 +764,8 @@ const s = StyleSheet.create({
   voucherLabel: { fontSize: 10.5, letterSpacing: 1.6, color: colors.faint, fontWeight: '800' },
   voucherRef: { fontSize: 20, fontWeight: '800', color: colors.ink, letterSpacing: 0.4, marginTop: 4 },
   voucherAmount: { fontSize: 19, fontWeight: '800', color: colors.navy, marginTop: 8, marginBottom: 4 },
-  qr: { width: 77, height: 77, flexDirection: 'row', flexWrap: 'wrap', backgroundColor: '#fff', borderWidth: 1, borderColor: colors.line, padding: 4, borderRadius: 10 },
-  qrCell: { width: 9.8, height: 9.8 },
+  qr: { width: 86, height: 86, flexDirection: 'row', flexWrap: 'wrap', backgroundColor: '#fff', borderWidth: 1, borderColor: colors.border, padding: 5, borderRadius: 10 },
+  qrCell: { width: 10.4, height: 10.4, borderRadius: 1.5 },
   qrCellOn: { backgroundColor: colors.navy },
   emptyCard: { backgroundColor: '#fff', borderRadius: radius.xl, padding: 18, ...shadow.card },
   emptyImg: { width: '100%', height: 170, borderRadius: radius.lg, marginBottom: 16, backgroundColor: colors.navy3 },
@@ -773,6 +775,9 @@ const s = StyleSheet.create({
   avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: 23, fontWeight: '800', color: colors.navy },
   profileName: { color: '#fff', fontSize: 20, fontWeight: '800' },
+  profileEmail: { color: '#c9d9ec', fontSize: 14, marginTop: 3 },
+  heroRing: { position: 'absolute', width: 300, height: 300, borderRadius: 150, borderWidth: 1.5, borderColor: 'rgba(200,162,74,0.35)', top: -150, right: -90 },
+  heroRingSmall: { position: 'absolute', width: 180, height: 180, borderRadius: 90, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', top: -90, right: -30 },
   profilePill: { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.16)', borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 5, marginTop: 9 },
   profilePillText: { color: colors.goldSoft, fontSize: 11.5, fontWeight: '800' },
   menuCard: { backgroundColor: '#fff', borderRadius: radius.xl, paddingHorizontal: 18, marginBottom: 16, ...shadow.card },
